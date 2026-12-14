@@ -1,0 +1,240 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Input Setoran — Beras Pak Tani</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="aaab7e84e05fb8ae===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'light-primary': '#1B5E20',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#C8E6C9',
+        'light-on-primary-container': '#002203',
+        'light-secondary': '#4B6547',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#CAE8C2',
+        'light-on-secondary-container': '#1E361C',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-success': '#006D30',
+        'light-on-success': '#FFFFFF',
+        'light-success-container': '#D8F5DE',
+        'light-on-success-container': '#00210A',
+        'light-warning': '#9B4500',
+        'light-on-warning': '#FFFFFF',
+        'light-warning-container': '#FFDBCA',
+        'light-on-warning-container': '#331200',
+        'light-background': '#F8F9FA',
+        'light-on-background': '#191D17',
+        'light-surface': '#F8F9FA',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F2F5EC',
+        'light-surface-container': '#ECEFE6',
+        'light-surface-container-high': '#E6E9E0',
+        'light-on-surface': '#191D17',
+        'light-on-surface-variant': '#41493E',
+        'light-outline': '#717A6D',
+        'light-outline-variant': '#C0C9BB',
+        'dark-primary': '#91D78A',
+        'dark-on-primary': '#003909',
+        'dark-primary-container': '#1B5E20',
+        'dark-on-primary-container': '#90D689',
+        'dark-secondary': '#B1CFAA',
+        'dark-on-secondary': '#1E361C',
+        'dark-secondary-container': '#364F33',
+        'dark-on-secondary-container': '#A3C09C',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-success': '#79DB8D',
+        'dark-on-success': '#003916',
+        'dark-success-container': '#005323',
+        'dark-on-success-container': '#95F8A7',
+        'dark-warning': '#FFB68E',
+        'dark-on-warning': '#532200',
+        'dark-warning-container': '#763300',
+        'dark-on-warning-container': '#FFDBCA',
+        'dark-background': '#10140F',
+        'dark-on-background': '#E0E4DB',
+        'dark-surface': '#10140F',
+        'dark-surface-container-lowest': '#0B0F0A',
+        'dark-surface-container-low': '#191D17',
+        'dark-surface-container': '#1D211B',
+        'dark-surface-container-high': '#272B25',
+        'dark-on-surface': '#E0E4DB',
+        'dark-on-surface-variant': '#C0C9BB',
+        'dark-outline': '#8A9386',
+        'dark-outline-variant': '#41493E',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Red Hat Text"', 'sans-serif'],
+        'headline': ['"Red Hat Text"', 'sans-serif'],
+        'title': ['"Red Hat Text"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-md': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-md-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '200ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Red+Hat+Text:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-background text-light-on-background font-body antialiased">
+  <div class="min-h-screen max-w-[390px] mx-auto flex flex-col">
+
+    <!-- Top App Bar -->
+    <header class="sticky top-0 z-20 bg-light-surface-container-lowest border-b border-light-outline-variant px-gutter-sm py-gutter-sm flex items-center gap-gutter-sm">
+      <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Kembali" class="inline-flex items-center justify-center w-[44px] h-[44px] rounded-full text-light-on-surface hover:bg-light-surface-container-high active:bg-light-surface-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change ease-state-change">
+        <span class="material-symbols-outlined text-[24px]" aria-hidden="true">arrow_back</span>
+      </button>
+      <h1 class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">Input Setoran</h1>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 px-page-margin py-gutter-lg pb-28 flex flex-col gap-gutter-lg">
+
+      <!-- Top Summary Card -->
+      <article data-component-id="card-summary" data-component-type="card" data-component-variant="filled" class="bg-light-primary text-light-on-primary rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-xs">
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <span class="font-label text-label-md text-light-on-primary opacity-90" data-design-text-token="label-md">Toko Sembako Berkah</span>
+        </div>
+        <div class="flex flex-col gap-gutter-xs pt-gutter-xs">
+          <span class="font-body text-body-md text-light-on-primary opacity-90" data-design-text-token="body-md">Total Seharusnya</span>
+          <p class="font-headline text-headline-lg text-light-on-primary tabular-nums" data-design-text-token="headline-lg">Rp 1.294.000 (14 Karung)</p>
+          <span class="font-label text-label-md text-light-on-primary opacity-90 tabular-nums" data-design-text-token="label-md">6 sak (10 kg) + 8 sak (5 kg)</span>
+        </div>
+      </article>
+
+      <!-- Deposit Input & Payment Method Card -->
+      <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-lg">
+        <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Uang Diterima dari Toko</span>
+          <input id="uang-diterima" type="text" inputmode="numeric" value="Rp 1.250.000" class="w-full min-h-[56px] px-gutter-md py-gutter-sm rounded border border-light-outline bg-light-surface-container-lowest text-light-on-surface font-headline text-headline-lg tabular-nums focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none">
+        </label>
+
+        <!-- Payment Method Toggle Pills -->
+        <div class="flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Metode Pembayaran</span>
+          <div class="grid grid-cols-2 gap-gutter-sm" role="group" aria-label="Metode Pembayaran">
+            <button id="pill-tunai" type="button" aria-pressed="true" class="min-h-[44px] px-gutter-md py-gutter-sm rounded-full bg-light-primary text-light-on-primary font-label text-label-lg inline-flex items-center justify-center gap-gutter-xs transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">payments</span>
+              <span data-design-text-token="label-lg">Tunai</span>
+            </button>
+            <button id="pill-transfer" type="button" aria-pressed="false" class="min-h-[44px] px-gutter-md py-gutter-sm rounded-full bg-light-surface-container text-light-on-surface-variant border border-light-outline-variant font-label text-label-lg inline-flex items-center justify-center gap-gutter-xs transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">account_balance</span>
+              <span data-design-text-token="label-lg">Transfer</span>
+            </button>
+          </div>
+        </div>
+      </article>
+
+      <!-- Warning Status Alert Card & Required Note -->
+      <section class="flex flex-col gap-gutter-md">
+        <div role="alert" data-component-id="alert-info" data-component-type="alert" data-component-variant="warning" class="flex items-start gap-gutter-md p-gutter-lg rounded-md bg-light-error-container border border-light-error text-light-on-error-container">
+          <span class="material-symbols-outlined text-[24px] shrink-0 mt-0.5" aria-hidden="true">warning</span>
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-lg tabular-nums" data-design-text-token="label-lg">Status: SELISIH KURANG -Rp 44.000</span>
+            <span class="font-body text-body-md" data-design-text-token="body-md">Jumlah setoran lebih kecil dari total seharusnya. Catatan wajib diisi.</span>
+          </div>
+        </div>
+
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-xs">
+          <label for="catatan-selisih" class="flex items-center justify-between gap-gutter-xs">
+            <span class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Catatan Selisih</span>
+            <span class="font-label text-label-sm text-light-error" data-design-text-token="label-sm">*Wajib diisi</span>
+          </label>
+          <textarea id="catatan-selisih" rows="3" required class="w-full px-gutter-md py-gutter-sm rounded border border-light-outline bg-light-surface-container-lowest text-light-on-surface font-body text-body-lg focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none">Toko bayar sebagian, sisa menyusul</textarea>
+        </article>
+      </section>
+
+    </main>
+
+    <!-- Sticky Bottom CTA -->
+    <div class="fixed bottom-0 left-0 right-0 z-20 max-w-[390px] mx-auto bg-light-surface-container-lowest border-t border-light-outline-variant px-page-margin py-gutter-md">
+      <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="w-full inline-flex items-center justify-center gap-gutter-sm min-h-[52px] px-gutter-xl py-gutter-md rounded-md bg-light-primary text-light-on-primary font-label text-label-lg hover:opacity-95 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2 transition-colors duration-state-change ease-state-change">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">check_circle</span>
+        <span data-design-text-token="label-lg">Simpan Kunjungan &amp; Setoran</span>
+      </button>
+    </div>
+
+  </div>
+
+  <script>
+    (function () {
+      var tunaiBtn = document.getElementById('pill-tunai');
+      var transferBtn = document.getElementById('pill-transfer');
+      var activeClasses = ['bg-light-primary', 'text-light-on-primary'];
+      var inactiveClasses = ['bg-light-surface-container', 'text-light-on-surface-variant', 'border', 'border-light-outline-variant'];
+
+      function setActive(active, inactive) {
+        active.setAttribute('aria-pressed', 'true');
+        inactive.setAttribute('aria-pressed', 'false');
+        inactiveClasses.forEach(function (c) { active.classList.remove(c); });
+        activeClasses.forEach(function (c) { active.classList.add(c); });
+        activeClasses.forEach(function (c) { inactive.classList.remove(c); });
+        inactiveClasses.forEach(function (c) { inactive.classList.add(c); });
+      }
+
+      if (tunaiBtn && transferBtn) {
+        tunaiBtn.addEventListener('click', function () { setActive(tunaiBtn, transferBtn); });
+        transferBtn.addEventListener('click', function () { setActive(transferBtn, tunaiBtn); });
+      }
+    })();
+  </script>
+
+
+</body></html>

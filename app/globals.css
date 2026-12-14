@@ -1,0 +1,61 @@
+@import url("https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Red+Hat+Text:wght@600;700&display=swap");
+@import "tailwindcss";
+
+@theme inline {
+  --color-primary: #1B5E20;
+  --color-on-primary: #FFFFFF;
+  --color-primary-container: #C8E6C9;
+  --color-on-primary-container: #002203;
+  --color-secondary: #4B6547;
+  --color-on-secondary: #FFFFFF;
+  --color-secondary-container: #CAE8C2;
+  --color-on-secondary-container: #1E361C;
+  --color-error: #BA1A1A;
+  --color-on-error: #FFFFFF;
+  --color-error-container: #FFDAD6;
+  --color-on-error-container: #93000A;
+  --color-success: #006D30;
+  --color-on-success: #FFFFFF;
+  --color-success-container: #D8F5DE;
+  --color-on-success-container: #00210A;
+  --color-warning: #9B4500;
+  --color-on-warning: #FFFFFF;
+  --color-warning-container: #FFDBCA;
+  --color-on-warning-container: #331200;
+  --color-background: #F8F9FA;
+  --color-on-background: #191D17;
+  --color-surface: #F8F9FA;
+  --color-surface-lowest: #FFFFFF;
+  --color-surface-low: #F2F5EC;
+  --color-surface-container: #ECEFE6;
+  --color-surface-high: #E6E9E0;
+  --color-on-surface: #191D17;
+  --color-on-surface-variant: #41493E;
+  --color-outline: #717A6D;
+  --color-outline-variant: #C0C9BB;
+
+  --font-headline: "Red Hat Text", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: #F8F9FA;
+    color: #191D17;
+    font-family: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3, .font-headline {
+    font-family: "Red Hat Text", ui-sans-serif, system-ui, sans-serif;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

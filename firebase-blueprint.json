@@ -1,0 +1,306 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user account and workspace role for Pemilik or Sopir.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Display name shown in visit logs and header."
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 150,
+          "description": "Verified account email address."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["pemilik", "sopir"],
+          "description": "Authoritative user role."
+        },
+        "activeViewRole": {
+          "type": "string",
+          "enum": ["pemilik", "sopir"],
+          "description": "Current workspace view mode."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["uid", "displayName", "email", "role", "activeViewRole", "createdAt", "updatedAt"]
+    },
+    "Store": {
+      "title": "Store",
+      "description": "Consignment partner store holding 10kg and 5kg rice sack stock.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Store slug or document identifier."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Store business name."
+        },
+        "area": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Market or neighborhood area."
+        },
+        "ownerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Store PIC or proprietor name."
+        },
+        "stock10kg": {
+          "type": "integer",
+          "description": "Current consignment stock of 10 kg rice sacks."
+        },
+        "stock5kg": {
+          "type": "integer",
+          "description": "Current consignment stock of 5 kg rice sacks."
+        },
+        "price10kg": {
+          "type": "integer",
+          "description": "Unit price per 10 kg rice sack in IDR."
+        },
+        "price5kg": {
+          "type": "integer",
+          "description": "Unit price per 5 kg rice sack in IDR."
+        },
+        "monthlySacks": {
+          "type": "integer",
+          "description": "Total sacks sold during the current month."
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Whether the store is active for visits."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the creator."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "area",
+        "ownerName",
+        "stock10kg",
+        "stock5kg",
+        "price10kg",
+        "price5kg",
+        "monthlySacks",
+        "isActive",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Visit": {
+      "title": "Visit",
+      "description": "Driver store visit stock audit and deposit record.",
+      "type": "object",
+      "properties": {
+        "storeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Referenced store document ID."
+        },
+        "storeName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Store name snapshot at visit time."
+        },
+        "driverUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the driver recording the visit."
+        },
+        "driverName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Display name of the driver."
+        },
+        "visitDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Visit date in YYYY-MM-DD format."
+        },
+        "initialStock10kg": {
+          "type": "integer",
+          "description": "Opening 10kg stock before visit."
+        },
+        "remainingStock10kg": {
+          "type": "integer",
+          "description": "Physical remaining 10kg stock counted."
+        },
+        "newStock10kg": {
+          "type": "integer",
+          "description": "New 10kg stock restocked during visit."
+        },
+        "sold10kg": {
+          "type": "integer",
+          "description": "Calculated 10kg sacks sold."
+        },
+        "price10kg": {
+          "type": "integer",
+          "description": "Price per 10kg sack at visit time."
+        },
+        "initialStock5kg": {
+          "type": "integer",
+          "description": "Opening 5kg stock before visit."
+        },
+        "remainingStock5kg": {
+          "type": "integer",
+          "description": "Physical remaining 5kg stock counted."
+        },
+        "newStock5kg": {
+          "type": "integer",
+          "description": "New 5kg stock restocked during visit."
+        },
+        "sold5kg": {
+          "type": "integer",
+          "description": "Calculated 5kg sacks sold."
+        },
+        "price5kg": {
+          "type": "integer",
+          "description": "Price per 5kg sack at visit time."
+        },
+        "totalSacksSold": {
+          "type": "integer",
+          "description": "Sum of sold10kg and sold5kg."
+        },
+        "expectedAmount": {
+          "type": "integer",
+          "description": "Calculated total money expected in IDR."
+        },
+        "receivedAmount": {
+          "type": "integer",
+          "description": "Actual deposit received from store in IDR."
+        },
+        "discrepancyAmount": {
+          "type": "integer",
+          "description": "receivedAmount minus expectedAmount."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["SESUAI", "SELISIH_KURANG", "SELISIH_LEBIH"],
+          "description": "Reconciliation status."
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["Tunai", "Transfer"],
+          "description": "Payment channel used by the store."
+        },
+        "note": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500,
+          "description": "Required discrepancy explanation when discrepancyAmount != 0."
+        },
+        "reconciled": {
+          "type": "boolean",
+          "description": "Whether owner has verified/settled this deposit."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "storeId",
+        "storeName",
+        "driverUid",
+        "driverName",
+        "visitDate",
+        "initialStock10kg",
+        "remainingStock10kg",
+        "newStock10kg",
+        "sold10kg",
+        "price10kg",
+        "initialStock5kg",
+        "remainingStock5kg",
+        "newStock5kg",
+        "sold5kg",
+        "price5kg",
+        "totalSacksSold",
+        "expectedAmount",
+        "receivedAmount",
+        "discrepancyAmount",
+        "status",
+        "paymentMethod",
+        "note",
+        "reconciled",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profiles storing verified email and role."
+    },
+    "/stores/{storeId}": {
+      "schema": { "$ref": "#/entities/Store" },
+      "description": "Consignment partner stores and live stock balances."
+    },
+    "/visits/{visitId}": {
+      "schema": { "$ref": "#/entities/Visit" },
+      "description": "Consignment visit stock counts and cash/transfer deposits."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Beras Pak Tani",
+  "description": "Aplikasi pencatatan titip jual, stok karung beras, dan setoran kunjungan toko untuk Pemilik dan Sopir.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

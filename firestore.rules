@@ -1,0 +1,247 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    function isBootstrappedOwner() {
+      return isVerifiedUser() && request.auth.token.email == 'myramawijaya@gmail.com';
+    }
+    function isOwnerRole() {
+      return isBootstrappedOwner() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'pemilik'
+      );
+    }
+    function isDriverOrOwner() {
+      return isOwnerRole() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['pemilik', 'sopir']
+      );
+    }
+
+    // Validation Blueprints
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'activeViewRole', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'role', 'activeViewRole', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 150
+        && data.role is string && data.role.size() <= 20 && data.role in ['pemilik', 'sopir']
+        && data.activeViewRole is string && data.activeViewRole.size() <= 20 && data.activeViewRole in ['pemilik', 'sopir']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStore(data, storeId) {
+      return data.keys().hasAll([
+          'id', 'name', 'area', 'ownerName', 'stock10kg', 'stock5kg',
+          'price10kg', 'price5kg', 'monthlySacks', 'isActive', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'area', 'ownerName', 'stock10kg', 'stock5kg',
+          'price10kg', 'price5kg', 'monthlySacks', 'isActive', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == storeId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.area is string && data.area.size() >= 1 && data.area.size() <= 120
+        && data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 100
+        && data.stock10kg is int && data.stock10kg >= 0 && data.stock10kg <= 10000
+        && data.stock5kg is int && data.stock5kg >= 0 && data.stock5kg <= 10000
+        && data.price10kg is int && data.price10kg >= 1000 && data.price10kg <= 10000000
+        && data.price5kg is int && data.price5kg >= 1000 && data.price5kg <= 10000000
+        && data.monthlySacks is int && data.monthlySacks >= 0 && data.monthlySacks <= 100000
+        && data.isActive is bool
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVisit(data) {
+      return data.keys().hasAll([
+          'storeId', 'storeName', 'driverUid', 'driverName', 'visitDate',
+          'initialStock10kg', 'remainingStock10kg', 'newStock10kg', 'sold10kg', 'price10kg',
+          'initialStock5kg', 'remainingStock5kg', 'newStock5kg', 'sold5kg', 'price5kg',
+          'totalSacksSold', 'expectedAmount', 'receivedAmount', 'discrepancyAmount',
+          'status', 'paymentMethod', 'note', 'reconciled', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'storeId', 'storeName', 'driverUid', 'driverName', 'visitDate',
+          'initialStock10kg', 'remainingStock10kg', 'newStock10kg', 'sold10kg', 'price10kg',
+          'initialStock5kg', 'remainingStock5kg', 'newStock5kg', 'sold5kg', 'price5kg',
+          'totalSacksSold', 'expectedAmount', 'receivedAmount', 'discrepancyAmount',
+          'status', 'paymentMethod', 'note', 'reconciled', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.storeId)
+        && data.storeName is string && data.storeName.size() >= 1 && data.storeName.size() <= 120
+        && isValidId(data.driverUid)
+        && data.driverName is string && data.driverName.size() >= 1 && data.driverName.size() <= 100
+        && data.visitDate is string && data.visitDate.size() == 10 && data.visitDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.initialStock10kg is int && data.initialStock10kg >= 0 && data.initialStock10kg <= 10000
+        && data.remainingStock10kg is int && data.remainingStock10kg >= 0 && data.remainingStock10kg <= data.initialStock10kg
+        && data.newStock10kg is int && data.newStock10kg >= 0 && data.newStock10kg <= 10000
+        && data.sold10kg is int && data.sold10kg == (data.initialStock10kg - data.remainingStock10kg)
+        && data.price10kg is int && data.price10kg >= 1000 && data.price10kg <= 10000000
+        && data.initialStock5kg is int && data.initialStock5kg >= 0 && data.initialStock5kg <= 10000
+        && data.remainingStock5kg is int && data.remainingStock5kg >= 0 && data.remainingStock5kg <= data.initialStock5kg
+        && data.newStock5kg is int && data.newStock5kg >= 0 && data.newStock5kg <= 10000
+        && data.sold5kg is int && data.sold5kg == (data.initialStock5kg - data.remainingStock5kg)
+        && data.price5kg is int && data.price5kg >= 1000 && data.price5kg <= 10000000
+        && data.totalSacksSold is int && data.totalSacksSold == (data.sold10kg + data.sold5kg)
+        && data.expectedAmount is int && data.expectedAmount == (data.sold10kg * data.price10kg + data.sold5kg * data.price5kg)
+        && data.receivedAmount is int && data.receivedAmount >= 0 && data.receivedAmount <= 1000000000
+        && data.discrepancyAmount is int && data.discrepancyAmount == (data.receivedAmount - data.expectedAmount)
+        && data.status is string && data.status.size() <= 30 && data.status in ['SESUAI', 'SELISIH_KURANG', 'SELISIH_LEBIH']
+        && (
+          (data.discrepancyAmount == 0 && data.status == 'SESUAI') ||
+          (data.discrepancyAmount < 0 && data.status == 'SELISIH_KURANG') ||
+          (data.discrepancyAmount > 0 && data.status == 'SELISIH_LEBIH')
+        )
+        && data.paymentMethod is string && data.paymentMethod.size() <= 20 && data.paymentMethod in ['Tunai', 'Transfer']
+        && data.note is string && data.note.size() <= 500
+        && (data.discrepancyAmount == 0 || data.note.size() >= 1)
+        && data.reconciled is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Startup connection check document
+    match /test/{docId} {
+      allow get: if isSignedIn() && docId == 'connection';
+    }
+
+    // Users Collection (PII Isolated)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (
+        (isSignedIn() && request.auth.uid == userId) || isOwnerRole()
+      );
+      allow list: if isOwnerRole() || (isSignedIn() && resource.data.uid == request.auth.uid);
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().email == request.auth.token.email
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isBootstrappedOwner() ||
+          (incoming().role == 'sopir' && incoming().activeViewRole == 'sopir')
+        );
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            request.auth.uid == userId &&
+            incoming().role == existing().role &&
+            (
+              (existing().role == 'pemilik' && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'activeViewRole', 'updatedAt'])) ||
+              (existing().role == 'sopir' && incoming().activeViewRole == 'sopir' && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']))
+            )
+          ) ||
+          (
+            isOwnerRole() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['role', 'activeViewRole', 'displayName', 'updatedAt'])
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // Stores Collection
+    match /stores/{storeId} {
+      allow get: if isValidId(storeId) && isDriverOrOwner();
+      allow list: if isDriverOrOwner() && resource.data.isActive in [true, false];
+
+      allow create: if isOwnerRole()
+        && isValidId(storeId)
+        && isValidStore(incoming(), storeId)
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isDriverOrOwner()
+        && isValidId(storeId)
+        && isValidStore(incoming(), storeId)
+        && incoming().id == existing().id
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isOwnerRole() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'area', 'ownerName', 'stock10kg', 'stock5kg',
+              'price10kg', 'price5kg', 'monthlySacks', 'isActive', 'updatedAt'
+            ])
+          ) ||
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['stock10kg', 'stock5kg', 'monthlySacks', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(storeId) && isOwnerRole();
+    }
+
+    // Visits Collection
+    match /visits/{visitId} {
+      allow get: if isValidId(visitId) && (
+        isOwnerRole() || (isVerifiedUser() && resource.data.driverUid == request.auth.uid)
+      );
+      allow list: if isOwnerRole() || (isVerifiedUser() && resource.data.driverUid == request.auth.uid);
+
+      allow create: if isDriverOrOwner()
+        && isValidId(visitId)
+        && isValidVisit(incoming())
+        && incoming().driverUid == request.auth.uid
+        && incoming().reconciled == false
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/stores/$(incoming().storeId))
+        && getAfter(/databases/$(database)/documents/stores/$(incoming().storeId)).data.updatedAt == request.time
+        && getAfter(/databases/$(database)/documents/stores/$(incoming().storeId)).data.stock10kg == (incoming().remainingStock10kg + incoming().newStock10kg)
+        && getAfter(/databases/$(database)/documents/stores/$(incoming().storeId)).data.stock5kg == (incoming().remainingStock5kg + incoming().newStock5kg);
+
+      allow update: if isOwnerRole()
+        && isValidId(visitId)
+        && isValidVisit(incoming())
+        && existing().reconciled == false
+        && incoming().storeId == existing().storeId
+        && incoming().driverUid == existing().driverUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['reconciled', 'note', 'updatedAt'])
+        && incoming().reconciled == true;
+
+      allow delete: if isValidId(visitId) && isOwnerRole();
+    }
+  }
+}
