@@ -1,4 +1,7 @@
 {
-  "firestore": { "rules": "firestore.rules" },
+  "firestore": {
+    "rules": "firestore.rules",
+    "database": "ai-studio-bc73bc69-4000-4775-b715-e9a633ce83ff"
+  },
   "emulators": { "firestore": { "port": 8080 } }
 }
