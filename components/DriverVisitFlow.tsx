@@ -1,10 +1,9 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
-  Package,
   Calculator,
   Banknote,
   Landmark,
@@ -19,13 +18,13 @@ import {
 import {
   collection,
   doc,
+  getDocFromServer,
   increment,
   serverTimestamp,
   writeBatch,
 } from 'firebase/firestore';
 import { motion } from 'motion/react';
 import { db } from '@/lib/firebase';
-import { handleFirestoreError, OperationType } from '@/lib/firestoreErrors';
 import { useFirebase } from '@/components/FirebaseProvider';
 import {
   PaymentMethod,
@@ -61,13 +60,16 @@ export function DriverVisitFlow({
   const [selectedStoreId, setSelectedStoreId] = useState<string>(
     () => initialStoreId || stores[0]?.id || '',
   );
+  const [freshStore, setFreshStore] = useState<StoreItem | null>(null);
+  const [loadingStore, setLoadingStore] = useState<boolean>(false);
+  const [storeFetchError, setStoreFetchError] = useState<string | null>(null);
 
-  const [sisa10Str, setSisa10Str] = useState('4');
-  const [baru10Str, setBaru10Str] = useState('6');
-  const [sisa5Str, setSisa5Str] = useState('4');
-  const [baru5Str, setBaru5Str] = useState('8');
+  const [sisa10Str, setSisa10Str] = useState('0');
+  const [baru10Str, setBaru10Str] = useState('0');
+  const [sisa5Str, setSisa5Str] = useState('0');
+  const [baru5Str, setBaru5Str] = useState('0');
 
-  const [receivedInput, setReceivedInput] = useState('Rp 1.250.000');
+  const [receivedInput, setReceivedInput] = useState('Rp 0');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Tunai');
   const [note, setNote] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
@@ -79,22 +81,63 @@ export function DriverVisitFlow({
     status: VisitStatus;
   } | null>(null);
 
-  const activeStore = useMemo(
-    () => stores.find((s) => s.id === selectedStoreId) || stores[0] || null,
-    [stores, selectedStoreId],
-  );
+  const loadFreshStore = useCallback(async (storeId: string) => {
+    if (!storeId) {
+      setFreshStore(null);
+      setStoreFetchError(null);
+      return;
+    }
+    setLoadingStore(true);
+    setStoreFetchError(null);
+    setFormError(null);
+    try {
+      const snap = await getDocFromServer(doc(db, 'stores', storeId));
+      if (!snap.exists()) {
+        setFreshStore(null);
+        setStoreFetchError('Data toko tidak ditemukan. Muat ulang daftar toko.');
+        return;
+      }
+      const data = snap.data() as Omit<StoreItem, 'id'>;
+      if (!data.isActive) {
+        setFreshStore(null);
+        setStoreFetchError('Toko ini sudah dinonaktifkan dan tidak dapat dikunjungi.');
+        return;
+      }
+      const loaded: StoreItem = { ...data, id: snap.id };
+      setFreshStore(loaded);
+      const defR10 = Math.min(4, loaded.stock10kg);
+      const defR5 = Math.min(4, loaded.stock5kg);
+      setSisa10Str(String(defR10));
+      setBaru10Str(String(Math.max(0, loaded.stock10kg - defR10)));
+      setSisa5Str(String(defR5));
+      setBaru5Str(String(Math.max(0, loaded.stock5kg - defR5)));
+    } catch {
+      setFreshStore(null);
+      setStoreFetchError('Gagal membaca data toko terbaru. Muat ulang lalu coba lagi.');
+    } finally {
+      setLoadingStore(false);
+    }
+  }, []);
+
+  const effectiveStoreId = selectedStoreId || stores[0]?.id || '';
+
+  useEffect(() => {
+    if (!effectiveStoreId) return;
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) {
+        void loadFreshStore(effectiveStoreId);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [effectiveStoreId, loadFreshStore]);
+
+  const activeStore = freshStore;
 
   const handleSelectStore = (nextStoreId: string) => {
     setSelectedStoreId(nextStoreId);
-    const found = stores.find((s) => s.id === nextStoreId);
-    if (found) {
-      const defR10 = Math.min(4, found.stock10kg);
-      const defR5 = Math.min(4, found.stock5kg);
-      setSisa10Str(String(defR10));
-      setBaru10Str(String(Math.max(0, found.stock10kg - defR10)));
-      setSisa5Str(String(defR5));
-      setBaru5Str(String(Math.max(0, found.stock5kg - defR5)));
-    }
   };
 
   const calculation: VisitDraft | null = useMemo(() => {
@@ -220,6 +263,7 @@ export function DriverVisitFlow({
         stock10kg: finalStock10,
         stock5kg: finalStock5,
         monthlySacks: increment(calculation.totalSacksSold),
+        lastVisitId: visitRef.id,
         updatedAt: now,
       });
 
@@ -233,7 +277,20 @@ export function DriverVisitFlow({
       await onRefresh();
       setStep('success');
     } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, 'visits/stores');
+      const code = (error as { code?: string })?.code;
+      const message = error instanceof Error ? error.message : '';
+      if (
+        code === 'permission-denied' ||
+        message.includes('Missing or insufficient permissions')
+      ) {
+        setFormError(
+          'Data toko berubah atau penulisan ditolak. Muat ulang data toko lalu coba lagi.',
+        );
+      } else {
+        setFormError(
+          'Gagal menyimpan kunjungan dan setoran. Periksa koneksi lalu coba lagi.',
+        );
+      }
     } finally {
       setSubmitting(false);
     }
@@ -328,7 +385,7 @@ export function DriverVisitFlow({
 
       {step === 'visit' && (
         <main className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 py-4 pb-28 lg:pb-12">
-          {!activeStore ? (
+          {stores.length === 0 ? (
             <div className="bg-white border border-[#C0C9BB] rounded-[12px] p-6 text-center flex flex-col gap-3 max-w-md mx-auto mt-6">
               <p className="text-[15px] text-[#41493E]">
                 Belum ada data toko aktif. Silakan minta Pemilik menambahkan toko terlebih dahulu.
@@ -352,7 +409,7 @@ export function DriverVisitFlow({
                       Pilih Toko
                     </span>
                     <select
-                      value={activeStore.id}
+                      value={effectiveStoreId}
                       onChange={(e) => handleSelectStore(e.target.value)}
                       className="w-full min-h-[48px] px-3 py-2 rounded-[10px] border border-[#717A6D] bg-white text-[#191D17] text-[16px] focus:border-[#1B5E20] focus:ring-1 focus:ring-[#1B5E20] focus:outline-none"
                     >
@@ -365,21 +422,61 @@ export function DriverVisitFlow({
                   </label>
                 </article>
 
+                {loadingStore && (
+                  <div className="bg-white border border-[#C0C9BB] rounded-[12px] p-6 flex items-center justify-center gap-2 text-[#41493E] text-[14px]">
+                    <Loader2 className="w-4 h-4 animate-spin text-[#1B5E20]" aria-hidden="true" />
+                    <span>Membaca stok dan harga terbaru dari server...</span>
+                  </div>
+                )}
+
+                {storeFetchError && (
+                  <div
+                    role="alert"
+                    className="p-4 rounded-[12px] bg-[#FFDAD6] border border-[#BA1A1A] text-[#93000A] text-[13px] font-semibold flex flex-col gap-2"
+                  >
+                    <span>{storeFetchError}</span>
+                    <button
+                      type="button"
+                      onClick={() => void loadFreshStore(effectiveStoreId)}
+                      className="self-start min-h-[36px] px-3 rounded-[8px] bg-[#93000A] text-white text-[12px] font-semibold cursor-pointer"
+                    >
+                      Muat Ulang Data Toko
+                    </button>
+                  </div>
+                )}
+
+                {!loadingStore && activeStore && (
+                  <>
                 <article className="bg-white border border-[#C0C9BB] rounded-[12px] p-4 shadow-sm flex flex-col gap-3">
-                  <header className="flex flex-col gap-1.5 border-b border-[#C0C9BB] pb-2.5">
+                  <header className="flex flex-col gap-2 border-b border-[#C0C9BB] pb-2.5">
                     <h2 className="font-headline text-[16px] font-semibold text-[#191D17]">
-                      Beras 10 kg ({formatRupiah(activeStore.price10kg)}/sak)
+                      Beras 10 kg
                     </h2>
-                    <div className="flex items-center">
-                      <span
-                        role="status"
-                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#CAE8C2] text-[#1E361C] text-[13px] font-semibold tabular-nums"
-                      >
-                        <Package className="w-4 h-4" aria-hidden="true" />
-                        <span>
-                          Stok Awal Otomatis: {activeStore.stock10kg} Karung
+                    <div className="grid grid-cols-2 gap-3">
+                      <label className="flex flex-col gap-1">
+                        <span className="text-[12px] font-semibold text-[#41493E]">
+                          Stok Awal (Otomatis)
                         </span>
-                      </span>
+                        <input
+                          type="text"
+                          readOnly
+                          aria-readonly="true"
+                          value={`${activeStore.stock10kg} Sak`}
+                          className="w-full min-h-[42px] px-3 py-1.5 rounded-[10px] border border-[#C0C9BB] bg-[#ECEFE6] text-[#1E361C] font-semibold text-[14px] tabular-nums cursor-default focus:outline-none"
+                        />
+                      </label>
+                      <label className="flex flex-col gap-1">
+                        <span className="text-[12px] font-semibold text-[#41493E]">
+                          Harga / Sak (Otomatis)
+                        </span>
+                        <input
+                          type="text"
+                          readOnly
+                          aria-readonly="true"
+                          value={formatRupiah(activeStore.price10kg)}
+                          className="w-full min-h-[42px] px-3 py-1.5 rounded-[10px] border border-[#C0C9BB] bg-[#ECEFE6] text-[#1E361C] font-semibold text-[14px] tabular-nums cursor-default focus:outline-none"
+                        />
+                      </label>
                     </div>
                   </header>
 
@@ -426,20 +523,35 @@ export function DriverVisitFlow({
                 </article>
 
                 <article className="bg-white border border-[#C0C9BB] rounded-[12px] p-4 shadow-sm flex flex-col gap-3">
-                  <header className="flex flex-col gap-1.5 border-b border-[#C0C9BB] pb-2.5">
+                  <header className="flex flex-col gap-2 border-b border-[#C0C9BB] pb-2.5">
                     <h2 className="font-headline text-[16px] font-semibold text-[#191D17]">
-                      Beras 5 kg ({formatRupiah(activeStore.price5kg)}/sak)
+                      Beras 5 kg
                     </h2>
-                    <div className="flex items-center">
-                      <span
-                        role="status"
-                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#CAE8C2] text-[#1E361C] text-[13px] font-semibold tabular-nums"
-                      >
-                        <Package className="w-4 h-4" aria-hidden="true" />
-                        <span>
-                          Stok Awal Otomatis: {activeStore.stock5kg} Karung
+                    <div className="grid grid-cols-2 gap-3">
+                      <label className="flex flex-col gap-1">
+                        <span className="text-[12px] font-semibold text-[#41493E]">
+                          Stok Awal (Otomatis)
                         </span>
-                      </span>
+                        <input
+                          type="text"
+                          readOnly
+                          aria-readonly="true"
+                          value={`${activeStore.stock5kg} Sak`}
+                          className="w-full min-h-[42px] px-3 py-1.5 rounded-[10px] border border-[#C0C9BB] bg-[#ECEFE6] text-[#1E361C] font-semibold text-[14px] tabular-nums cursor-default focus:outline-none"
+                        />
+                      </label>
+                      <label className="flex flex-col gap-1">
+                        <span className="text-[12px] font-semibold text-[#41493E]">
+                          Harga / Sak (Otomatis)
+                        </span>
+                        <input
+                          type="text"
+                          readOnly
+                          aria-readonly="true"
+                          value={formatRupiah(activeStore.price5kg)}
+                          className="w-full min-h-[42px] px-3 py-1.5 rounded-[10px] border border-[#C0C9BB] bg-[#ECEFE6] text-[#1E361C] font-semibold text-[14px] tabular-nums cursor-default focus:outline-none"
+                        />
+                      </label>
                     </div>
                   </header>
 
@@ -484,6 +596,8 @@ export function DriverVisitFlow({
                     </label>
                   </div>
                 </article>
+                  </>
+                )}
               </div>
 
               {calculation && (
@@ -575,7 +689,7 @@ export function DriverVisitFlow({
               <div className="flex flex-col gap-1 pt-1">
                 <span className="text-[14px] text-white/90">Total Seharusnya</span>
                 <p className="font-headline text-[24px] leading-[30px] font-bold text-white tabular-nums">
-                  {formatRupiah(calculation.expectedAmount)} ({calculation.totalSacksSold} Karung)
+                  {formatRupiah(calculation.expectedAmount)} ({calculation.totalSacksSold} Sak)
                 </p>
                 <span className="text-[13px] font-semibold text-white/90 tabular-nums">
                   {calculation.sold10kg} sak (10 kg) + {calculation.sold5kg} sak (5 kg)
@@ -733,9 +847,19 @@ export function DriverVisitFlow({
               {formError && (
                 <div
                   role="alert"
-                  className="p-3 rounded-[10px] bg-[#FFDAD6] border border-[#BA1A1A] text-[#93000A] text-[13px] font-semibold"
+                  className="p-3 rounded-[10px] bg-[#FFDAD6] border border-[#BA1A1A] text-[#93000A] text-[13px] font-semibold flex flex-col gap-2"
                 >
-                  {formError}
+                  <span>{formError}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStep('visit');
+                      void loadFreshStore(effectiveStoreId);
+                    }}
+                    className="self-start min-h-[36px] px-3 rounded-[8px] bg-[#93000A] text-white text-[12px] font-semibold cursor-pointer"
+                  >
+                    Muat Ulang Data Toko
+                  </button>
                 </div>
               )}
             </section>
@@ -879,7 +1003,7 @@ export function DriverVisitFlow({
                     </span>
                   </div>
                   <div className="flex justify-between pt-2 border-t border-[#C0C9BB] text-[13px] tabular-nums">
-                    <span className="font-semibold">{v.totalSacksSold} Karung Terjual</span>
+                    <span className="font-semibold">{v.totalSacksSold} Sak Terjual</span>
                     <span>Setor {formatRupiah(v.receivedAmount)}</span>
                   </div>
                 </article>

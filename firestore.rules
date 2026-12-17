@@ -25,6 +25,11 @@ service cloud.firestore {
     function isBootstrappedOwner() {
       return isVerifiedUser() && request.auth.token.email == 'myramawijaya@gmail.com';
     }
+    function isAllowedDriver() {
+      return isVerifiedUser()
+        && request.auth.token.email is string
+        && exists(/databases/$(database)/documents/allowedDrivers/$(request.auth.token.email.lower()));
+    }
     function isOwnerRole() {
       return isBootstrappedOwner() || (
         isVerifiedUser() &&
@@ -61,8 +66,10 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'id', 'name', 'area', 'ownerName', 'stock10kg', 'stock5kg',
-          'price10kg', 'price5kg', 'monthlySacks', 'isActive', 'createdBy', 'createdAt', 'updatedAt'
+          'price10kg', 'price5kg', 'monthlySacks', 'isActive', 'createdBy',
+          'lastVisitId', 'createdAt', 'updatedAt'
         ])
+        && (!('lastVisitId' in data) || isValidId(data.lastVisitId))
         && isValidId(data.id)
         && data.id == storeId
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
@@ -91,8 +98,8 @@ service cloud.firestore {
           'storeId', 'storeName', 'driverUid', 'driverName', 'visitDate',
           'initialStock10kg', 'remainingStock10kg', 'newStock10kg', 'sold10kg', 'price10kg',
           'initialStock5kg', 'remainingStock5kg', 'newStock5kg', 'sold5kg', 'price5kg',
-          'totalSacksSold', 'expectedAmount', 'receivedAmount', 'discrepancyAmount',
-          'status', 'paymentMethod', 'note', 'reconciled', 'createdAt', 'updatedAt'
+          'totalSacksSold', 'expectedAmount', 'receivedAmount', 'cashAmount', 'transferAmount',
+          'discrepancyAmount', 'status', 'paymentMethod', 'note', 'reconciled', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.storeId)
         && data.storeName is string && data.storeName.size() >= 1 && data.storeName.size() <= 120
@@ -112,6 +119,9 @@ service cloud.firestore {
         && data.totalSacksSold is int && data.totalSacksSold == (data.sold10kg + data.sold5kg)
         && data.expectedAmount is int && data.expectedAmount == (data.sold10kg * data.price10kg + data.sold5kg * data.price5kg)
         && data.receivedAmount is int && data.receivedAmount >= 0 && data.receivedAmount <= 1000000000
+        && (!('cashAmount' in data) || (data.cashAmount is int && data.cashAmount >= 0 && data.cashAmount <= 1000000000))
+        && (!('transferAmount' in data) || (data.transferAmount is int && data.transferAmount >= 0 && data.transferAmount <= 1000000000))
+        && (!('cashAmount' in data) || !('transferAmount' in data) || (data.cashAmount + data.transferAmount == data.receivedAmount))
         && data.discrepancyAmount is int && data.discrepancyAmount == (data.receivedAmount - data.expectedAmount)
         && data.status is string && data.status.size() <= 30 && data.status in ['SESUAI', 'SELISIH_KURANG', 'SELISIH_LEBIH']
         && (
@@ -119,7 +129,7 @@ service cloud.firestore {
           (data.discrepancyAmount < 0 && data.status == 'SELISIH_KURANG') ||
           (data.discrepancyAmount > 0 && data.status == 'SELISIH_LEBIH')
         )
-        && data.paymentMethod is string && data.paymentMethod.size() <= 20 && data.paymentMethod in ['Tunai', 'Transfer']
+        && data.paymentMethod is string && data.paymentMethod.size() <= 20 && data.paymentMethod in ['Tunai', 'Transfer', 'Campuran']
         && data.note is string && data.note.size() <= 500
         && (data.discrepancyAmount == 0 || data.note.size() >= 1)
         && data.reconciled is bool
@@ -148,7 +158,7 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && (
           isBootstrappedOwner() ||
-          (incoming().role == 'sopir' && incoming().activeViewRole == 'sopir')
+          (isAllowedDriver() && incoming().role == 'sopir' && incoming().activeViewRole == 'sopir')
         );
 
       allow update: if isVerifiedUser()
@@ -174,6 +184,11 @@ service cloud.firestore {
         );
 
       allow delete: if false;
+    }
+
+    // Allowed Drivers Whitelist (Lowercase Email Document IDs)
+    match /allowedDrivers/{email} {
+      allow read, write: if isOwnerRole();
     }
 
     // Stores Collection
@@ -204,11 +219,20 @@ service cloud.firestore {
             ])
           ) ||
           (
-            incoming().diff(existing()).affectedKeys().hasOnly(['stock10kg', 'stock5kg', 'monthlySacks', 'updatedAt'])
+            incoming().diff(existing()).affectedKeys().hasOnly(['stock10kg', 'stock5kg', 'monthlySacks', 'lastVisitId', 'updatedAt'])
+            && 'lastVisitId' in incoming()
+            && isValidId(incoming().lastVisitId)
+            && !exists(/databases/$(database)/documents/visits/$(incoming().lastVisitId))
+            && existsAfter(/databases/$(database)/documents/visits/$(incoming().lastVisitId))
+            && getAfter(/databases/$(database)/documents/visits/$(incoming().lastVisitId)).data.storeId == storeId
+            && getAfter(/databases/$(database)/documents/visits/$(incoming().lastVisitId)).data.driverUid == request.auth.uid
+            && getAfter(/databases/$(database)/documents/visits/$(incoming().lastVisitId)).data.createdAt == request.time
+            && getAfter(/databases/$(database)/documents/visits/$(incoming().lastVisitId)).data.updatedAt == request.time
+            && incoming().monthlySacks == existing().monthlySacks + getAfter(/databases/$(database)/documents/visits/$(incoming().lastVisitId)).data.totalSacksSold
           )
         );
 
-      allow delete: if isValidId(storeId) && isOwnerRole();
+      allow delete: if false;
     }
 
     // Visits Collection
@@ -225,6 +249,13 @@ service cloud.firestore {
         && incoming().reconciled == false
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/stores/$(incoming().storeId))
+        && get(/databases/$(database)/documents/stores/$(incoming().storeId)).data.isActive == true
+        && incoming().initialStock10kg == get(/databases/$(database)/documents/stores/$(incoming().storeId)).data.stock10kg
+        && incoming().initialStock5kg == get(/databases/$(database)/documents/stores/$(incoming().storeId)).data.stock5kg
+        && incoming().price10kg == get(/databases/$(database)/documents/stores/$(incoming().storeId)).data.price10kg
+        && incoming().price5kg == get(/databases/$(database)/documents/stores/$(incoming().storeId)).data.price5kg
+        && incoming().storeName == get(/databases/$(database)/documents/stores/$(incoming().storeId)).data.name
         && existsAfter(/databases/$(database)/documents/stores/$(incoming().storeId))
         && getAfter(/databases/$(database)/documents/stores/$(incoming().storeId)).data.updatedAt == request.time
         && getAfter(/databases/$(database)/documents/stores/$(incoming().storeId)).data.stock10kg == (incoming().remainingStock10kg + incoming().newStock10kg)
@@ -241,7 +272,7 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly(['reconciled', 'note', 'updatedAt'])
         && incoming().reconciled == true;
 
-      allow delete: if isValidId(visitId) && isOwnerRole();
+      allow delete: if false;
     }
   }
 }

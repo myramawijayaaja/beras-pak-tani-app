@@ -108,6 +108,13 @@
           "pattern": "^[a-zA-Z0-9_\\-]+$",
           "description": "UID of the creator."
         },
+        "lastVisitId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Optional ID of the most recent visit recorded atomically with this store update."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -223,7 +230,17 @@
         },
         "receivedAmount": {
           "type": "integer",
-          "description": "Actual deposit received from store in IDR."
+          "description": "Actual deposit received from store in IDR (cashAmount + transferAmount for mixed payments)."
+        },
+        "cashAmount": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Optional cash portion carried by the driver (Tunai: equals receivedAmount, Transfer: 0, Campuran: partial amount)."
+        },
+        "transferAmount": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Optional transfer portion sent to the owner's bank account (Transfer: equals receivedAmount, Tunai: 0, Campuran: partial amount)."
         },
         "discrepancyAmount": {
           "type": "integer",
@@ -236,8 +253,8 @@
         },
         "paymentMethod": {
           "type": "string",
-          "enum": ["Tunai", "Transfer"],
-          "description": "Payment channel used by the store."
+          "enum": ["Tunai", "Transfer", "Campuran"],
+          "description": "Payment channel used by the store: Tunai (cash), Transfer (bank transfer), or Campuran (mixed cash + transfer)."
         },
         "note": {
           "type": "string",
