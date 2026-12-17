@@ -14,6 +14,7 @@ import {
   LogOut,
   History,
   Check,
+  Wallet,
 } from 'lucide-react';
 import {
   collection,
@@ -33,6 +34,7 @@ import {
   VisitRecord,
   VisitStatus,
   clampInt,
+  formatPaymentBreakdown,
   formatRupiah,
   formatShortRupiah,
   getTodayIsoDate,
@@ -69,7 +71,8 @@ export function DriverVisitFlow({
   const [sisa5Str, setSisa5Str] = useState('0');
   const [baru5Str, setBaru5Str] = useState('0');
 
-  const [receivedInput, setReceivedInput] = useState('Rp 0');
+  const [cashInput, setCashInput] = useState('Rp 0');
+  const [transferInput, setTransferInput] = useState('Rp 0');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Tunai');
   const [note, setNote] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
@@ -78,6 +81,9 @@ export function DriverVisitFlow({
     storeName: string;
     expected: number;
     received: number;
+    cashAmount: number;
+    transferAmount: number;
+    paymentMethod: PaymentMethod;
     status: VisitStatus;
   } | null>(null);
 
@@ -173,10 +179,17 @@ export function DriverVisitFlow({
     };
   }, [activeStore, sisa10Str, baru10Str, sisa5Str, baru5Str]);
 
-  const receivedAmount = useMemo(
-    () => parseRupiahInput(receivedInput),
-    [receivedInput],
-  );
+  const cashAmount = useMemo(() => {
+    if (paymentMethod === 'Transfer') return 0;
+    return parseRupiahInput(cashInput);
+  }, [cashInput, paymentMethod]);
+
+  const transferAmount = useMemo(() => {
+    if (paymentMethod === 'Tunai') return 0;
+    return parseRupiahInput(transferInput);
+  }, [transferInput, paymentMethod]);
+
+  const receivedAmount = cashAmount + transferAmount;
 
   const discrepancy = calculation
     ? receivedAmount - calculation.expectedAmount
@@ -192,22 +205,85 @@ export function DriverVisitFlow({
   const handleProceedToDeposit = () => {
     if (!calculation) return;
     setFormError(null);
-    setReceivedInput(formatRupiah(calculation.expectedAmount));
+    const expectedText = formatRupiah(calculation.expectedAmount);
+    if (paymentMethod === 'Transfer') {
+      setCashInput('Rp 0');
+      setTransferInput(expectedText);
+    } else {
+      setCashInput(expectedText);
+      setTransferInput('Rp 0');
+    }
     setNote('');
     setStep('deposit');
   };
 
-  const handleReceivedChange = (raw: string) => {
-    setFormError(null);
+  const formatAmountInput = (raw: string) => {
     const numeric = parseRupiahInput(raw);
-    setReceivedInput(
-      numeric === 0 && raw.replace(/\D/g, '') === '' ? 'Rp 0' : formatRupiah(numeric),
-    );
+    return numeric === 0 && raw.replace(/\D/g, '') === '' ? 'Rp 0' : formatRupiah(numeric);
+  };
+
+  const handleCashChange = (raw: string) => {
+    setFormError(null);
+    setCashInput(formatAmountInput(raw));
+  };
+
+  const handleTransferChange = (raw: string) => {
+    setFormError(null);
+    setTransferInput(formatAmountInput(raw));
+  };
+
+  const handlePaymentMethodChange = (next: PaymentMethod) => {
+    setFormError(null);
+    const currentCash = parseRupiahInput(cashInput);
+    const currentTransfer = parseRupiahInput(transferInput);
+    if (next === 'Tunai') {
+      setCashInput(formatRupiah(receivedAmount));
+      setTransferInput('Rp 0');
+    } else if (next === 'Transfer') {
+      setCashInput('Rp 0');
+      setTransferInput(formatRupiah(receivedAmount));
+    } else if (paymentMethod === 'Transfer') {
+      // Campuran from Transfer: keep the amount in the transfer channel.
+      setCashInput('Rp 0');
+      setTransferInput(formatRupiah(currentTransfer));
+    } else if (paymentMethod === 'Campuran') {
+      // Already mixed; nothing to move.
+    } else {
+      // Campuran from Tunai: keep the amount in the cash channel.
+      setCashInput(formatRupiah(currentCash));
+      setTransferInput('Rp 0');
+    }
+    setPaymentMethod(next);
+  };
+
+  const handleMatchBill = () => {
+    if (!calculation) return;
+    setFormError(null);
+    const expectedText = formatRupiah(calculation.expectedAmount);
+    if (paymentMethod === 'Transfer') {
+      setCashInput('Rp 0');
+      setTransferInput(expectedText);
+    } else {
+      setCashInput(expectedText);
+      setTransferInput('Rp 0');
+    }
   };
 
   const handleSubmitVisit = async () => {
     if (!user || !profile || !calculation) return;
     const cleanNote = note.trim().slice(0, 500);
+
+    if (paymentMethod === 'Campuran' && (cashAmount <= 0 || transferAmount <= 0)) {
+      setFormError(
+        'Pembayaran campuran wajib memiliki nominal Tunai dan Transfer masing-masing lebih dari Rp 0.',
+      );
+      return;
+    }
+
+    if (receivedAmount > 1000000000) {
+      setFormError('Total setoran melebihi batas maksimal Rp 1.000.000.000.');
+      return;
+    }
 
     if (discrepancy !== 0 && cleanNote.length === 0) {
       setFormError(
@@ -250,6 +326,8 @@ export function DriverVisitFlow({
         totalSacksSold: calculation.totalSacksSold,
         expectedAmount: calculation.expectedAmount,
         receivedAmount,
+        cashAmount,
+        transferAmount,
         discrepancyAmount: discrepancy,
         status: visitStatus,
         paymentMethod,
@@ -272,6 +350,9 @@ export function DriverVisitFlow({
         storeName: calculation.storeName,
         expected: calculation.expectedAmount,
         received: receivedAmount,
+        cashAmount,
+        transferAmount,
+        paymentMethod,
         status: visitStatus,
       });
       await onRefresh();
@@ -699,47 +780,19 @@ export function DriverVisitFlow({
 
             <article className="bg-white border border-[#C0C9BB] rounded-[12px] p-4 sm:p-5 shadow-sm flex flex-col gap-4">
               <div className="flex flex-col gap-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <label
-                    htmlFor="uang-diterima"
-                    className="text-[13px] font-semibold text-[#191D17]"
-                  >
-                    Uang Diterima dari Toko
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setReceivedInput(formatRupiah(calculation.expectedAmount))
-                    }
-                    className="text-[12px] font-semibold text-[#1B5E20] hover:underline cursor-pointer"
-                  >
-                    Samakan Tagihan
-                  </button>
-                </div>
-                <input
-                  id="uang-diterima"
-                  type="text"
-                  inputMode="numeric"
-                  value={receivedInput}
-                  onChange={(e) => handleReceivedChange(e.target.value)}
-                  className="w-full min-h-[56px] px-3 py-2 rounded-[10px] border border-[#717A6D] bg-white text-[#191D17] font-headline text-[24px] font-bold tabular-nums focus:border-[#1B5E20] focus:ring-1 focus:ring-[#1B5E20] focus:outline-none"
-                />
-              </div>
-
-              <div className="flex flex-col gap-1.5">
                 <span className="text-[13px] font-semibold text-[#191D17]">
                   Metode Pembayaran
                 </span>
                 <div
-                  className="grid grid-cols-2 gap-2"
+                  className="grid grid-cols-3 gap-2"
                   role="group"
                   aria-label="Metode Pembayaran"
                 >
                   <button
                     type="button"
                     aria-pressed={paymentMethod === 'Tunai'}
-                    onClick={() => setPaymentMethod('Tunai')}
-                    className={`min-h-[44px] px-3 py-2 rounded-full font-semibold text-[15px] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                    onClick={() => handlePaymentMethodChange('Tunai')}
+                    className={`min-h-[44px] px-2 py-2 rounded-full font-semibold text-[14px] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                       paymentMethod === 'Tunai'
                         ? 'bg-[#1B5E20] text-white'
                         : 'bg-[#ECEFE6] text-[#41493E] border border-[#C0C9BB]'
@@ -751,8 +804,8 @@ export function DriverVisitFlow({
                   <button
                     type="button"
                     aria-pressed={paymentMethod === 'Transfer'}
-                    onClick={() => setPaymentMethod('Transfer')}
-                    className={`min-h-[44px] px-3 py-2 rounded-full font-semibold text-[15px] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                    onClick={() => handlePaymentMethodChange('Transfer')}
+                    className={`min-h-[44px] px-2 py-2 rounded-full font-semibold text-[14px] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                       paymentMethod === 'Transfer'
                         ? 'bg-[#1B5E20] text-white'
                         : 'bg-[#ECEFE6] text-[#41493E] border border-[#C0C9BB]'
@@ -761,7 +814,102 @@ export function DriverVisitFlow({
                     <Landmark className="w-[18px] h-[18px]" aria-hidden="true" />
                     <span>Transfer</span>
                   </button>
+                  <button
+                    type="button"
+                    aria-pressed={paymentMethod === 'Campuran'}
+                    onClick={() => handlePaymentMethodChange('Campuran')}
+                    className={`min-h-[44px] px-2 py-2 rounded-full font-semibold text-[14px] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                      paymentMethod === 'Campuran'
+                        ? 'bg-[#1B5E20] text-white'
+                        : 'bg-[#ECEFE6] text-[#41493E] border border-[#C0C9BB]'
+                    }`}
+                  >
+                    <Wallet className="w-[18px] h-[18px]" aria-hidden="true" />
+                    <span>Campuran</span>
+                  </button>
                 </div>
+              </div>
+
+              <div className="flex flex-col gap-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[13px] font-semibold text-[#191D17]">
+                    {paymentMethod === 'Tunai'
+                      ? 'Uang Diterima dari Toko (Tunai)'
+                      : paymentMethod === 'Transfer'
+                        ? 'Uang Diterima dari Toko (Transfer)'
+                        : 'Rincian Pembayaran Campuran'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleMatchBill}
+                    className="text-[12px] font-semibold text-[#1B5E20] hover:underline cursor-pointer"
+                  >
+                    Samakan Tagihan
+                  </button>
+                </div>
+
+                {paymentMethod === 'Tunai' && (
+                  <input
+                    id="uang-diterima"
+                    type="text"
+                    inputMode="numeric"
+                    aria-label="Uang Diterima dari Toko (Tunai)"
+                    value={cashInput}
+                    onChange={(e) => handleCashChange(e.target.value)}
+                    className="w-full min-h-[56px] px-3 py-2 rounded-[10px] border border-[#717A6D] bg-white text-[#191D17] font-headline text-[24px] font-bold tabular-nums focus:border-[#1B5E20] focus:ring-1 focus:ring-[#1B5E20] focus:outline-none"
+                  />
+                )}
+
+                {paymentMethod === 'Transfer' && (
+                  <input
+                    id="uang-diterima"
+                    type="text"
+                    inputMode="numeric"
+                    aria-label="Uang Diterima dari Toko (Transfer)"
+                    value={transferInput}
+                    onChange={(e) => handleTransferChange(e.target.value)}
+                    className="w-full min-h-[56px] px-3 py-2 rounded-[10px] border border-[#717A6D] bg-white text-[#191D17] font-headline text-[24px] font-bold tabular-nums focus:border-[#1B5E20] focus:ring-1 focus:ring-[#1B5E20] focus:outline-none"
+                  />
+                )}
+
+                {paymentMethod === 'Campuran' && (
+                  <div className="flex flex-col gap-3">
+                    <label className="flex flex-col gap-1">
+                      <span className="text-[13px] font-semibold text-[#191D17]">
+                        Tunai (dibawa sopir)
+                      </span>
+                      <input
+                        id="uang-tunai"
+                        type="text"
+                        inputMode="numeric"
+                        value={cashInput}
+                        onChange={(e) => handleCashChange(e.target.value)}
+                        className="w-full min-h-[52px] px-3 py-2 rounded-[10px] border border-[#717A6D] bg-white text-[#191D17] font-headline text-[20px] font-bold tabular-nums focus:border-[#1B5E20] focus:ring-1 focus:ring-[#1B5E20] focus:outline-none"
+                      />
+                    </label>
+                    <label className="flex flex-col gap-1">
+                      <span className="text-[13px] font-semibold text-[#191D17]">
+                        Transfer (ke rekening pemilik)
+                      </span>
+                      <input
+                        id="uang-transfer"
+                        type="text"
+                        inputMode="numeric"
+                        value={transferInput}
+                        onChange={(e) => handleTransferChange(e.target.value)}
+                        className="w-full min-h-[52px] px-3 py-2 rounded-[10px] border border-[#717A6D] bg-white text-[#191D17] font-headline text-[20px] font-bold tabular-nums focus:border-[#1B5E20] focus:ring-1 focus:ring-[#1B5E20] focus:outline-none"
+                      />
+                    </label>
+                    <div className="flex items-center justify-between gap-2 rounded-[10px] bg-[#F2F5EC] border border-[#C0C9BB] px-3 py-2.5">
+                      <span className="text-[13px] font-semibold text-[#41493E]">
+                        Total Diterima (Tunai + Transfer)
+                      </span>
+                      <span className="font-headline text-[20px] font-bold text-[#191D17] tabular-nums">
+                        {formatRupiah(receivedAmount)}
+                      </span>
+                    </div>
+                  </div>
+                )}
               </div>
             </article>
 
@@ -837,8 +985,8 @@ export function DriverVisitFlow({
                   }}
                   placeholder={
                     discrepancy !== 0
-                      ? 'Contoh: Toko bayar sebagian, sisa menyusul'
-                      : 'Catatan tambahan jika diperlukan'
+                      ? 'Contoh: Selisih hitung kembalian / konfirmasi ulang ke toko'
+                      : 'Catatan tambahan jika diperlukan (mis. 1 sak bocor ditukar baru)'
                   }
                   className="w-full px-3 py-2 rounded-[10px] border border-[#717A6D] bg-white text-[#191D17] text-[15px] focus:border-[#1B5E20] focus:ring-1 focus:ring-[#1B5E20] focus:outline-none"
                 />
@@ -934,6 +1082,22 @@ export function DriverVisitFlow({
                   {formatRupiah(lastSavedVisit.received)}
                 </span>
               </div>
+              {lastSavedVisit.paymentMethod === 'Campuran' && (
+                <>
+                  <div className="flex justify-between text-[13px]">
+                    <span className="text-[#41493E]">Tunai (dibawa sopir)</span>
+                    <span className="font-semibold tabular-nums">
+                      {formatRupiah(lastSavedVisit.cashAmount)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-[13px]">
+                    <span className="text-[#41493E]">Transfer (rekening pemilik)</span>
+                    <span className="font-semibold tabular-nums">
+                      {formatRupiah(lastSavedVisit.transferAmount)}
+                    </span>
+                  </div>
+                </>
+              )}
             </div>
             <div className="w-full flex flex-col gap-2 pt-2">
               <button
@@ -985,7 +1149,7 @@ export function DriverVisitFlow({
                         {v.storeName}
                       </h3>
                       <p className="text-[13px] text-[#41493E]">
-                        {v.visitDate} · {v.paymentMethod}
+                        {v.visitDate} · {formatPaymentBreakdown(v)}
                       </p>
                     </div>
                     <span

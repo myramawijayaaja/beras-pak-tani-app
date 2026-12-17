@@ -6,18 +6,18 @@ import { AppErrorBoundary } from '@/components/AppErrorBoundary';
 export const metadata: Metadata = {
   title: 'Beras Pak Tani — Pencatatan Titip Jual & Setoran',
   description:
-    'Aplikasi pencatatan titip jual, stok karung beras, dan setoran kunjungan toko untuk Pemilik dan Sopir.',
+    'Aplikasi pencatatan titip jual, stok sak beras, dan setoran kunjungan toko untuk Pemilik dan Sopir.',
   openGraph: {
     title: 'Beras Pak Tani — Pencatatan Titip Jual & Setoran',
     description:
-      'Aplikasi pencatatan titip jual, stok karung beras, dan setoran kunjungan toko untuk Pemilik dan Sopir.',
+      'Aplikasi pencatatan titip jual, stok sak beras, dan setoran kunjungan toko untuk Pemilik dan Sopir.',
     type: 'website',
   },
   twitter: {
     card: 'summary_large_image',
     title: 'Beras Pak Tani — Pencatatan Titip Jual & Setoran',
     description:
-      'Aplikasi pencatatan titip jual, stok karung beras, dan setoran kunjungan toko untuk Pemilik dan Sopir.',
+      'Aplikasi pencatatan titip jual, stok sak beras, dan setoran kunjungan toko untuk Pemilik dan Sopir.',
   },
 };
 

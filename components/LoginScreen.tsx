@@ -19,7 +19,7 @@ import { UserRole } from '@/lib/types';
 export function LoginScreen() {
   const { signInWithGoogle, isSigningIn, authError, clearAuthError } = useFirebase();
 
-  const [emailInput, setEmailInput] = useState('budi.sopir@beraspaktani.id');
+  const [emailInput, setEmailInput] = useState('sopir@beraspaktani.id');
   const [passwordInput, setPasswordInput] = useState('••••••••');
   const [showPassword, setShowPassword] = useState(false);
   const [selectedRole, setSelectedRole] = useState<UserRole>('pemilik');
@@ -28,7 +28,7 @@ export function LoginScreen() {
     setSelectedRole(role);
     clearAuthError();
     if (role === 'sopir') {
-      setEmailInput('budi.sopir@beraspaktani.id');
+      setEmailInput('sopir@beraspaktani.id');
     } else {
       setEmailInput('pemilik@beraspaktani.id');
     }
@@ -37,11 +37,7 @@ export function LoginScreen() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     clearAuthError();
-    const inferredName =
-      selectedRole === 'sopir' && emailInput.includes('budi')
-        ? 'Budi Santoso'
-        : undefined;
-    await signInWithGoogle(inferredName, selectedRole);
+    await signInWithGoogle(undefined, selectedRole);
   };
 
   return (
@@ -58,7 +54,7 @@ export function LoginScreen() {
                 Kontrol Titip Jual &amp; Setoran Beras dalam Satu Tempat
               </h2>
               <p className="text-[16px] leading-[24px] text-[#41493E] text-pretty max-w-lg">
-                Pantau stok karung 10 kg dan 5 kg di setiap toko mitra, hitung setoran otomatis saat kunjungan sopir, dan deteksi selisih uang secara langsung.
+                Pantau stok sak 10 kg dan 5 kg di setiap toko mitra, hitung setoran otomatis saat kunjungan sopir, dan deteksi selisih uang secara langsung.
               </p>
             </div>
             <div className="grid grid-cols-2 gap-4 pt-2 border-t border-[#C0C9BB]">

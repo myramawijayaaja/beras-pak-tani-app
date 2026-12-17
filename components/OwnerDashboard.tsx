@@ -35,8 +35,10 @@ import {
   VisitRecord,
   clampInt,
   formatIndonesianDate,
+  formatPaymentBreakdown,
   formatRupiah,
   formatShortRupiah,
+  getPaymentBreakdown,
   getTodayIsoDate,
   sanitizeId,
 } from '@/lib/types';
@@ -81,6 +83,7 @@ export function OwnerDashboard({
   const [seeding, setSeeding] = useState(false);
   const [reconcilingId, setReconcilingId] = useState<string | null>(null);
   const [reconcileNote, setReconcileNote] = useState('');
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const todayIso = getTodayIsoDate();
 
@@ -144,8 +147,9 @@ export function OwnerDashboard({
         acc.expected += v.expectedAmount;
         acc.received += v.receivedAmount;
         acc.discrepancy += v.discrepancyAmount;
-        if (v.paymentMethod === 'Tunai') acc.tunai += v.receivedAmount;
-        else acc.transfer += v.receivedAmount;
+        const { cash, transfer } = getPaymentBreakdown(v);
+        acc.tunai += cash;
+        acc.transfer += transfer;
         if (v.discrepancyAmount !== 0 && !v.reconciled) acc.openDiscrepancyCount += 1;
         return acc;
       },
@@ -199,6 +203,7 @@ export function OwnerDashboard({
     const price5kg = clampInt(parseInt(formPrice5, 10) || 65000, 1000, 10000000);
 
     setSavingStore(true);
+    setActionError(null);
     try {
       if (editingStore) {
         await updateDoc(doc(db, 'stores', editingStore.id), {
@@ -233,11 +238,22 @@ export function OwnerDashboard({
       setStoreModalOpen(false);
       await onRefresh();
     } catch (error) {
-      handleFirestoreError(
-        error,
-        editingStore ? OperationType.UPDATE : OperationType.CREATE,
-        'stores',
-      );
+      const code = (error as { code?: string })?.code;
+      const message = error instanceof Error ? error.message : '';
+      if (
+        code === 'permission-denied' ||
+        message.includes('Missing or insufficient permissions')
+      ) {
+        setActionError(
+          'Akses ditolak atau data toko berubah. Muat ulang halaman lalu coba lagi.',
+        );
+      } else {
+        handleFirestoreError(
+          error,
+          editingStore ? OperationType.UPDATE : OperationType.CREATE,
+          'stores',
+        );
+      }
     } finally {
       setSavingStore(false);
     }
@@ -256,6 +272,7 @@ export function OwnerDashboard({
 
   const handleReconcileVisit = async (visit: VisitRecord) => {
     setReconcilingId(visit.id);
+    setActionError(null);
     try {
       const nextNote = (
         reconcileNote.trim() ||
@@ -271,7 +288,18 @@ export function OwnerDashboard({
       setReconcileNote('');
       await onRefresh();
     } catch (error) {
-      handleFirestoreError(error, OperationType.UPDATE, `visits/${visit.id}`);
+      const code = (error as { code?: string })?.code;
+      const message = error instanceof Error ? error.message : '';
+      if (
+        code === 'permission-denied' ||
+        message.includes('Missing or insufficient permissions')
+      ) {
+        setActionError(
+          'Kunjungan tidak dapat diubah (mungkin sudah diselesaikan). Muat ulang data.',
+        );
+      } else {
+        handleFirestoreError(error, OperationType.UPDATE, `visits/${visit.id}`);
+      }
     } finally {
       setReconcilingId(null);
     }
@@ -284,30 +312,37 @@ export function OwnerDashboard({
       'Sopir',
       'Terjual 10kg (Sak)',
       'Terjual 5kg (Sak)',
-      'Total Karung',
+      'Total Sak',
       'Seharusnya (Rp)',
       'Diterima (Rp)',
+      'Tunai (Rp)',
+      'Transfer (Rp)',
       'Selisih (Rp)',
       'Metode',
       'Status',
       'Catatan',
       'Rekonsiliasi',
     ];
-    const rows = reportVisits.map((v) => [
-      v.visitDate,
-      `"${v.storeName.replace(/"/g, '""')}"`,
-      `"${v.driverName.replace(/"/g, '""')}"`,
-      v.sold10kg,
-      v.sold5kg,
-      v.totalSacksSold,
-      v.expectedAmount,
-      v.receivedAmount,
-      v.discrepancyAmount,
-      v.paymentMethod,
-      v.status,
-      `"${(v.note || '').replace(/"/g, '""')}"`,
-      v.reconciled ? 'Selesai' : 'Terbuka',
-    ]);
+    const rows = reportVisits.map((v) => {
+      const { cash, transfer } = getPaymentBreakdown(v);
+      return [
+        v.visitDate,
+        `"${v.storeName.replace(/"/g, '""')}"`,
+        `"${v.driverName.replace(/"/g, '""')}"`,
+        v.sold10kg,
+        v.sold5kg,
+        v.totalSacksSold,
+        v.expectedAmount,
+        v.receivedAmount,
+        cash,
+        transfer,
+        v.discrepancyAmount,
+        v.paymentMethod,
+        v.status,
+        `"${(v.note || '').replace(/"/g, '""')}"`,
+        v.reconciled ? 'Selesai' : 'Terbuka',
+      ];
+    });
     const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -325,8 +360,42 @@ export function OwnerDashboard({
         ? 'Daftar Toko Mitra'
         : 'Laporan Setoran';
 
+  if (profile?.role !== 'pemilik') {
+    return (
+      <div className="min-h-screen bg-[#F8F9FA] text-[#191D17] flex items-center justify-center p-4">
+        <div className="bg-white border border-[#C0C9BB] rounded-[12px] p-6 max-w-md text-center flex flex-col gap-3">
+          <p className="text-[15px] font-semibold text-[#93000A]">
+            Akses ditolak. Halaman ini hanya untuk Pemilik.
+          </p>
+          <button
+            type="button"
+            onClick={signOutUser}
+            className="min-h-[44px] px-4 rounded-[10px] bg-[#1B5E20] text-white font-semibold text-[14px] cursor-pointer"
+          >
+            Keluar
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-[#F8F9FA] text-[#191D17] flex flex-col">
+      {actionError && (
+        <div
+          role="alert"
+          className="bg-[#FFDAD6] border-b border-[#BA1A1A] text-[#93000A] px-4 py-2.5 text-[13px] font-semibold flex items-center justify-between gap-2"
+        >
+          <span>{actionError}</span>
+          <button
+            type="button"
+            onClick={() => setActionError(null)}
+            className="underline cursor-pointer shrink-0"
+          >
+            Tutup
+          </button>
+        </div>
+      )}
       {/* Emerald Green Header */}
       <header className="bg-[#1B5E20] text-white">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-6 pb-8">
@@ -416,7 +485,7 @@ export function OwnerDashboard({
               <article className="h-full bg-white border border-[#C0C9BB] rounded-[12px] p-4 shadow-sm flex flex-col justify-between gap-1">
                 <span className="text-[13px] font-semibold text-[#41493E]">Terjual</span>
                 <p className="font-headline text-[18px] sm:text-[20px] font-bold text-[#191D17] tabular-nums">
-                  {kpi.sold} Karung
+                  {kpi.sold} Sak
                 </p>
               </article>
 
@@ -503,7 +572,7 @@ export function OwnerDashboard({
                   <h2 className="font-headline text-[16px] font-semibold text-[#191D17]">
                     Toko Terlancar (Bulan Ini)
                   </h2>
-                  <span className="text-[12px] font-semibold text-[#41493E]">Karung</span>
+                  <span className="text-[12px] font-semibold text-[#41493E]">Sak</span>
                 </header>
 
                 {loadingData ? (
@@ -592,7 +661,7 @@ export function OwnerDashboard({
                                 {visit.storeName}
                               </h3>
                               <p className="text-[14px] text-[#41493E]">
-                                Sopir: {visit.driverName} · {visit.paymentMethod}
+                                Sopir: {visit.driverName} · {formatPaymentBreakdown(visit)}
                               </p>
                             </div>
 
@@ -629,7 +698,7 @@ export function OwnerDashboard({
 
                           <footer className="flex items-center justify-between gap-2 pt-2 border-t border-[#C0C9BB]">
                             <span className="text-[13px] font-semibold text-[#191D17] tabular-nums">
-                              {visit.totalSacksSold} Karung Terjual
+                              {visit.totalSacksSold} Sak Terjual
                             </span>
                             <span className="text-[14px] text-[#41493E] tabular-nums">
                               Setor {formatRupiah(visit.receivedAmount)}
@@ -739,7 +808,7 @@ export function OwnerDashboard({
 
                     <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#C0C9BB]">
                       <span className="text-[13px] text-[#41493E] tabular-nums">
-                        Bulan ini: <strong className="text-[#191D17]">{store.monthlySacks} karung</strong>
+                        Bulan ini: <strong className="text-[#191D17]">{store.monthlySacks} sak</strong>
                       </span>
                       <button
                         type="button"
@@ -863,7 +932,7 @@ export function OwnerDashboard({
                             <div className="text-[12px] text-[#41493E]">{v.visitDate}</div>
                           </td>
                           <td className="py-3 px-4 text-[#41493E]">
-                            {v.driverName} · {v.paymentMethod}
+                            {v.driverName} · {formatPaymentBreakdown(v)}
                           </td>
                           <td className="py-3 px-4 text-right tabular-nums">
                             {v.totalSacksSold} sak
@@ -1003,6 +1072,24 @@ export function OwnerDashboard({
                   {formatRupiah(selectedVisit.receivedAmount)}
                 </span>
               </div>
+              {(() => {
+                const { cash, transfer } = getPaymentBreakdown(selectedVisit);
+                if (selectedVisit.paymentMethod !== 'Campuran' && !(cash > 0 && transfer > 0)) {
+                  return null;
+                }
+                return (
+                  <>
+                    <div className="flex justify-between text-[12px] text-[#41493E]">
+                      <span className="pl-3">· Tunai (dibawa sopir)</span>
+                      <span className="tabular-nums">{formatRupiah(cash)}</span>
+                    </div>
+                    <div className="flex justify-between text-[12px] text-[#41493E]">
+                      <span className="pl-3">· Transfer (rekening pemilik)</span>
+                      <span className="tabular-nums">{formatRupiah(transfer)}</span>
+                    </div>
+                  </>
+                );
+              })()}
               <div className="flex justify-between font-bold">
                 <span>Selisih</span>
                 <span
@@ -1028,7 +1115,7 @@ export function OwnerDashboard({
                   rows={2}
                   value={reconcileNote}
                   onChange={(e) => setReconcileNote(e.target.value)}
-                  placeholder="Contoh: Sisa pembayaran sudah diterima via transfer"
+                  placeholder="Contoh: Selisih sudah dikonfirmasi ulang ke toko"
                   className="w-full px-3 py-2 rounded-[10px] border border-[#717A6D] text-[14px] focus:border-[#1B5E20] focus:outline-none"
                 />
               </label>
@@ -1115,7 +1202,7 @@ export function OwnerDashboard({
                   required
                   value={formOwnerName}
                   onChange={(e) => setFormOwnerName(e.target.value)}
-                  placeholder="Pak Hendra"
+                  placeholder="Pemilik Toko"
                   className="min-h-[44px] px-3 rounded-[10px] border border-[#717A6D] text-[14px] focus:border-[#1B5E20] focus:outline-none"
                 />
               </label>

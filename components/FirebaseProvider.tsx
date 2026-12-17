@@ -103,11 +103,39 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
               updatedAt: serverTimestamp(),
             };
 
-            await setDoc(userRef, newProfile);
-            setProfile(newProfile);
-            createdOwnerProfile = role === 'pemilik';
+            try {
+              await setDoc(userRef, newProfile);
+              setProfile(newProfile);
+              createdOwnerProfile = role === 'pemilik';
+            } catch (writeError) {
+              const code = (writeError as { code?: string })?.code;
+              const message = writeError instanceof Error ? writeError.message : '';
+              if (
+                code === 'permission-denied' ||
+                message.includes('Missing or insufficient permissions')
+              ) {
+                setAuthError('Akun belum terdaftar. Hubungi pemilik.');
+                await signOut(auth);
+                setUser(null);
+                setProfile(null);
+                return;
+              }
+              throw writeError;
+            }
           }
         } catch (error) {
+          const code = (error as { code?: string })?.code;
+          const message = error instanceof Error ? error.message : '';
+          if (
+            code === 'permission-denied' ||
+            message.includes('Missing or insufficient permissions')
+          ) {
+            setAuthError('Akun belum terdaftar. Hubungi pemilik.');
+            await signOut(auth);
+            setUser(null);
+            setProfile(null);
+            return;
+          }
           handleFirestoreError(error, OperationType.WRITE, userPath);
         }
 

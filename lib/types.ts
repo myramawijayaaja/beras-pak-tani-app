@@ -1,5 +1,5 @@
 export type UserRole = 'pemilik' | 'sopir';
-export type PaymentMethod = 'Tunai' | 'Transfer';
+export type PaymentMethod = 'Tunai' | 'Transfer' | 'Campuran';
 export type VisitStatus = 'SESUAI' | 'SELISIH_KURANG' | 'SELISIH_LEBIH';
 
 export interface UserProfile {
@@ -48,6 +48,8 @@ export interface VisitRecord {
   totalSacksSold: number;
   expectedAmount: number;
   receivedAmount: number;
+  cashAmount?: number;
+  transferAmount?: number;
   discrepancyAmount: number;
   status: VisitStatus;
   paymentMethod: PaymentMethod;
@@ -89,6 +91,38 @@ export function sanitizeId(raw: string): string {
 export function clampInt(value: number, min: number, max: number): number {
   if (!Number.isFinite(value)) return min;
   return Math.max(min, Math.min(max, Math.trunc(value)));
+}
+
+export interface PaymentBreakdown {
+  cash: number;
+  transfer: number;
+}
+
+export function getPaymentBreakdown(
+  visit: Pick<VisitRecord, 'paymentMethod' | 'receivedAmount' | 'cashAmount' | 'transferAmount'>,
+): PaymentBreakdown {
+  const hasCash = typeof visit.cashAmount === 'number' && Number.isFinite(visit.cashAmount);
+  const hasTransfer =
+    typeof visit.transferAmount === 'number' && Number.isFinite(visit.transferAmount);
+  if (hasCash || hasTransfer) {
+    return {
+      cash: hasCash ? Math.max(0, visit.cashAmount as number) : 0,
+      transfer: hasTransfer ? Math.max(0, visit.transferAmount as number) : 0,
+    };
+  }
+  return visit.paymentMethod === 'Transfer'
+    ? { cash: 0, transfer: visit.receivedAmount }
+    : { cash: visit.receivedAmount, transfer: 0 };
+}
+
+export function formatPaymentBreakdown(
+  visit: Pick<VisitRecord, 'paymentMethod' | 'receivedAmount' | 'cashAmount' | 'transferAmount'>,
+): string {
+  const { cash, transfer } = getPaymentBreakdown(visit);
+  if (visit.paymentMethod === 'Campuran' || (cash > 0 && transfer > 0)) {
+    return `Campuran (Tunai ${formatRupiah(cash)} · Transfer ${formatRupiah(transfer)})`;
+  }
+  return visit.paymentMethod;
 }
 
 export function formatRupiah(amount: number): string {
