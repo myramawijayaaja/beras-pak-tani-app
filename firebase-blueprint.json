@@ -235,12 +235,12 @@
         "cashAmount": {
           "type": "integer",
           "minimum": 0,
-          "description": "Optional cash portion carried by the driver (Tunai: equals receivedAmount, Transfer: 0, Campuran: partial amount)."
+          "description": "Optional cash portion carried by the driver (Tunai: equals receivedAmount, Transfer: 0, Campuran: mixed-payment portion)."
         },
         "transferAmount": {
           "type": "integer",
           "minimum": 0,
-          "description": "Optional transfer portion sent to the owner's bank account (Transfer: equals receivedAmount, Tunai: 0, Campuran: partial amount)."
+          "description": "Optional transfer portion sent to the owner's bank account (Transfer: equals receivedAmount, Tunai: 0, Campuran: mixed-payment portion)."
         },
         "discrepancyAmount": {
           "type": "integer",
@@ -264,7 +264,7 @@
         },
         "reconciled": {
           "type": "boolean",
-          "description": "Whether owner has verified/settled this deposit."
+          "description": "Whether owner has verified/confirmed this deposit."
         },
         "createdAt": {
           "type": "string",

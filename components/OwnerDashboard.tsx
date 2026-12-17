@@ -887,7 +887,7 @@ export function OwnerDashboard({
 
               <article className="bg-white border border-[#C0C9BB] rounded-[12px] p-4 shadow-sm flex flex-col gap-1">
                 <div className="flex items-center justify-between text-[#41493E]">
-                  <span className="text-[13px] font-semibold">Selisih Belum Lunas</span>
+                  <span className="text-[13px] font-semibold">Selisih Belum Dikonfirmasi</span>
                   <AlertCircle className="w-4 h-4 text-[#BA1A1A]" />
                 </div>
                 <p className="font-headline text-[20px] font-bold text-[#BA1A1A] tabular-nums">
@@ -1134,7 +1134,7 @@ export function OwnerDashboard({
                   ) : (
                     <CheckCircle2 className="w-4 h-4" />
                   )}
-                  <span>Tandai Selesai / Lunas</span>
+                  <span>Tandai Selesai / Terkonfirmasi</span>
                 </button>
               )}
               <button
