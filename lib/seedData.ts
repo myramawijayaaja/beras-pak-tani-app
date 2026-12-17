@@ -49,7 +49,7 @@ export async function seedInitialWorkspaceData(actorUid: string): Promise<boolea
         area: 'Pasar Induk Timur',
         ownerName: 'Pemilik Maju Jaya',
         stock10kg: 18,
-        stock5kg: 14,
+        stock5kg: 16,
         price10kg: 129000,
         price5kg: 65000,
         monthlySacks: 142,
@@ -63,8 +63,8 @@ export async function seedInitialWorkspaceData(actorUid: string): Promise<boolea
         name: 'Warung Bu Siti',
         area: 'Jl. Melati Raya',
         ownerName: 'Ibu Siti (Contoh)',
-        stock10kg: 8,
-        stock5kg: 16,
+        stock10kg: 12,
+        stock5kg: 18,
         price10kg: 129000,
         price5kg: 65000,
         monthlySacks: 124,
@@ -78,8 +78,8 @@ export async function seedInitialWorkspaceData(actorUid: string): Promise<boolea
         name: 'Toko Sumber Rejeki',
         area: 'Komplek Griya Asri',
         ownerName: 'Pemilik Sumber Rejeki',
-        stock10kg: 12,
-        stock5kg: 10,
+        stock10kg: 11,
+        stock5kg: 12,
         price10kg: 129000,
         price5kg: 65000,
         monthlySacks: 96,
@@ -90,9 +90,13 @@ export async function seedInitialWorkspaceData(actorUid: string): Promise<boolea
       },
     ];
 
+    // Phase 1: stores must exist before visits can reference them
+    // (the visits create rule uses exists()/get() against pre-batch state).
+    const storeBatch = writeBatch(db);
     for (const store of stores) {
-      batch.set(doc(db, 'stores', store.id), store);
+      storeBatch.set(doc(db, 'stores', store.id), store);
     }
+    await storeBatch.commit();
 
     const visits = [
       {
@@ -217,12 +221,20 @@ export async function seedInitialWorkspaceData(actorUid: string): Promise<boolea
       },
     ];
 
+    // Phase 2: visits create rule requires each visit's store to be updated in
+    // the same batch (stock10kg/stock5kg = remaining + newStock, updatedAt = now).
+    const visitBatch = writeBatch(db);
     for (const visit of visits) {
       const { id, ...payload } = visit;
-      batch.set(doc(db, 'visits', id), payload);
+      visitBatch.set(doc(db, 'visits', id), payload);
+      visitBatch.update(doc(db, 'stores', visit.storeId), {
+        stock10kg: visit.remainingStock10kg + visit.newStock10kg,
+        stock5kg: visit.remainingStock5kg + visit.newStock5kg,
+        updatedAt: serverTimestamp(),
+      });
     }
 
-    await batch.commit();
+    await visitBatch.commit();
     return true;
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, 'stores/visits');
